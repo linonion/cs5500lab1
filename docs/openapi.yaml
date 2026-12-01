@@ -45,6 +45,8 @@ paths:
     post:
       summary: Create a reservation
       operationId: createReservation
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -60,6 +62,10 @@ paths:
                 $ref: "#/components/schemas/Reservation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -70,6 +76,8 @@ paths:
     get:
       summary: List reservations for a user
       operationId: listReservationsForUser
+      security:
+        - bearerAuth: []
       parameters:
         - name: userId
           in: path
@@ -88,12 +96,18 @@ paths:
                   $ref: "#/components/schemas/Reservation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalServerError"
   /reservations/{id}/cancel:
     patch:
       summary: Cancel a reservation
       operationId: cancelReservation
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ReservationId"
       responses:
@@ -105,6 +119,8 @@ paths:
                 $ref: "#/components/schemas/Reservation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -113,6 +129,8 @@ paths:
     patch:
       summary: Confirm a pending reservation
       operationId: confirmReservation
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ReservationId"
       responses:
@@ -124,6 +142,8 @@ paths:
                 $ref: "#/components/schemas/Reservation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -131,6 +151,12 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: HS256 JWT whose subject (`sub`) is the authenticated user ID.
   parameters:
     ReservationId:
       name: id
@@ -245,6 +271,18 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     Conflict:
       description: The request conflicts with resource availability, an existing reservation, or the current reservation status.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: A valid Bearer JWT is required.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: The authenticated user cannot access another user's reservations.
       content:
         application/json:
           schema:

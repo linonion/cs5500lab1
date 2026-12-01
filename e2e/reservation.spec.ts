@@ -1,9 +1,14 @@
+import { createHmac } from "node:crypto";
+
 import {
   expect,
   test,
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+
+const E2E_AUTH_SECRET = "playwright-only-auth-secret-32-characters";
+const AUTH_TOKEN_STORAGE_KEY = "campushub.authToken";
 
 interface ReservationResponse {
   id: string;
@@ -65,6 +70,33 @@ function uniqueUserId(prefix: string, projectName: string): string {
   return `${prefix}-${projectName}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+function createAuthToken(userId: string): string {
+  const header = Buffer.from(
+    JSON.stringify({ alg: "HS256", typ: "JWT" }),
+  ).toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: userId,
+      exp: Math.floor(Date.now() / 1_000) + 3_600,
+    }),
+  ).toString("base64url");
+  const signature = createHmac("sha256", E2E_AUTH_SECRET)
+    .update(`${header}.${payload}`)
+    .digest("base64url");
+  return `${header}.${payload}.${signature}`;
+}
+
+function authHeaders(userId: string): { Authorization: string } {
+  return { Authorization: `Bearer ${createAuthToken(userId)}` };
+}
+
+async function setPageUserToken(page: Page, userId: string): Promise<void> {
+  await page.evaluate(
+    ({ key, token }) => window.sessionStorage.setItem(key, token),
+    { key: AUTH_TOKEN_STORAGE_KEY, token: createAuthToken(userId) },
+  );
+}
+
 async function selectResource(
   page: Page,
   type: "ROOM" | "EQUIPMENT",
@@ -91,6 +123,7 @@ async function createReservation(
   window: TestWindow,
 ): Promise<ReservationResponse> {
   const response = await request.post("/api/v1/reservations", {
+    headers: authHeaders(userId),
     data: {
       resourceId,
       userId,
@@ -105,9 +138,11 @@ async function createReservation(
 async function cancelReservation(
   request: APIRequestContext,
   reservationId: string,
+  userId: string,
 ): Promise<void> {
   const response = await request.patch(
     `/api/v1/reservations/${encodeURIComponent(reservationId)}/cancel`,
+    { headers: authHeaders(userId) },
   );
   expect(response.ok()).toBeTruthy();
 }
@@ -118,13 +153,14 @@ async function cancelUserReservations(
 ): Promise<void> {
   const response = await request.get(
     `/api/v1/reservations/user/${encodeURIComponent(userId)}`,
+    { headers: authHeaders(userId) },
   );
   expect(response.ok()).toBeTruthy();
   const reservations = (await response.json()) as ReservationResponse[];
   await Promise.all(
     reservations
       .filter(({ status }) => status !== "CANCELLED")
-      .map(({ id }) => cancelReservation(request, id)),
+      .map(({ id }) => cancelReservation(request, id, userId)),
   );
 }
 
@@ -138,10 +174,12 @@ async function findAvailableWindow(
     const window = createTestWindow(projectName, scenarioOffset);
     window.start.setDate(window.start.getDate() + dayOffset);
     window.end.setDate(window.end.getDate() + dayOffset);
+    const probeUserId = uniqueUserId("availability-probe", projectName);
     const response = await request.post("/api/v1/reservations", {
+      headers: authHeaders(probeUserId),
       data: {
         resourceId,
-        userId: uniqueUserId("availability-probe", projectName),
+        userId: probeUserId,
         startTime: window.start.toISOString(),
         endTime: window.end.toISOString(),
       },
@@ -149,7 +187,7 @@ async function findAvailableWindow(
 
     if (response.status() === 201) {
       const probe = (await response.json()) as ReservationResponse;
-      await cancelReservation(request, probe.id);
+      await cancelReservation(request, probe.id, probeUserId);
       return window;
     }
     if (response.status() !== 409) {
@@ -163,6 +201,10 @@ async function findAvailableWindow(
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    ({ key, token }) => window.sessionStorage.setItem(key, token),
+    { key: AUTH_TOKEN_STORAGE_KEY, token: createAuthToken("student-1") },
+  );
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Resource directory" }),
@@ -182,6 +224,7 @@ test("student successfully reserves an available study room", async ({
   );
 
   try {
+    await setPageUserToken(page, userId);
     await page.getByLabel("Student ID").fill(userId);
     await selectResource(page, "ROOM", "Study Room 302");
     await submitBooking(page, window);
@@ -225,6 +268,7 @@ test("student receives conflict alert on double-booking", async ({
   );
 
   try {
+    await setPageUserToken(page, otherUserId);
     await page.getByLabel("Student ID").fill(otherUserId);
     await selectResource(page, "EQUIPMENT", "3D Printer A");
     await submitBooking(page, window);
@@ -234,12 +278,13 @@ test("student receives conflict alert on double-booking", async ({
     );
     const reservationsResponse = await request.get(
       `/api/v1/reservations/user/${encodeURIComponent(otherUserId)}`,
+      { headers: authHeaders(otherUserId) },
     );
     expect(reservationsResponse.ok()).toBeTruthy();
     expect(
       (await reservationsResponse.json()) as ReservationResponse[],
     ).toEqual([]);
   } finally {
-    await cancelReservation(request, existingReservation.id);
+    await cancelReservation(request, existingReservation.id, existingUserId);
   }
 });

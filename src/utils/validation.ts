@@ -9,7 +9,11 @@ export const isIsoDateTime = (value: unknown): value is string => {
     return false;
   }
 
+  // This anchored expression has no ambiguous alternation and consumes each
+  // character once; the security rule is conservative about the optional
+  // fractional-seconds repetition.
   const match =
+    // eslint-disable-next-line security/detect-unsafe-regex
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(
       value,
     );

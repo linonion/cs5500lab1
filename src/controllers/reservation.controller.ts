@@ -45,6 +45,14 @@ export const postReservation: RequestHandler = async (
     );
   }
 
+  if (request.authenticatedUserId !== userId) {
+    throw new HttpError(
+      403,
+      "FORBIDDEN",
+      "You may only create reservations for yourself.",
+    );
+  }
+
   const input: CreateReservationRequest = {
     resourceId,
     userId,
@@ -108,7 +116,16 @@ export const cancelReservation: RequestHandler = async (
     );
   }
 
-  const result = await cancelReservationInDatabase(id);
+  const authenticatedUserId = request.authenticatedUserId;
+  if (!authenticatedUserId) {
+    throw new HttpError(
+      401,
+      "AUTHENTICATION_REQUIRED",
+      "A Bearer token is required.",
+    );
+  }
+
+  const result = await cancelReservationInDatabase(id, authenticatedUserId);
   if (result.kind === "not-found") {
     throw new HttpError(
       404,
@@ -133,7 +150,16 @@ export const confirmReservation: RequestHandler = async (
     );
   }
 
-  const result = await confirmReservationInDatabase(id);
+  const authenticatedUserId = request.authenticatedUserId;
+  if (!authenticatedUserId) {
+    throw new HttpError(
+      401,
+      "AUTHENTICATION_REQUIRED",
+      "A Bearer token is required.",
+    );
+  }
+
+  const result = await confirmReservationInDatabase(id, authenticatedUserId);
   if (result.kind === "not-found") {
     throw new HttpError(
       404,

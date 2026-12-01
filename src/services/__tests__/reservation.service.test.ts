@@ -47,7 +47,9 @@ describe("reservation service", () => {
       status: "CONFIRMED",
     });
 
-    await expect(cancelReservation("reservation-1")).resolves.toMatchObject({
+    await expect(
+      cancelReservation("reservation-1", validRequest.userId),
+    ).resolves.toMatchObject({
       kind: "cancelled",
       reservation: { id: "reservation-1", status: "CANCELLED" },
     });
@@ -146,23 +148,40 @@ describe("reservation service", () => {
   });
 
   it("returns not found when cancelling a missing reservation", async () => {
-    await expect(cancelReservation("missing")).resolves.toEqual({
+    await expect(
+      cancelReservation("missing", validRequest.userId),
+    ).resolves.toEqual({
       kind: "not-found",
     });
+  });
+
+  it("does not cancel a reservation owned by another user", async () => {
+    seedReservation({ id: "private", ...validRequest, status: "PENDING" });
+
+    await expect(cancelReservation("private", "student-2")).resolves.toEqual({
+      kind: "not-found",
+    });
+    expect(getReservations()[0].status).toBe("PENDING");
   });
 
   it("confirms pending reservations and handles invalid states", async () => {
     seedReservation({ id: "pending", ...validRequest, status: "PENDING" });
     seedReservation({ id: "cancelled", ...validRequest, status: "CANCELLED" });
 
-    await expect(confirmReservation("pending")).resolves.toMatchObject({
+    await expect(
+      confirmReservation("pending", validRequest.userId),
+    ).resolves.toMatchObject({
       kind: "confirmed",
       reservation: { status: "CONFIRMED" },
     });
-    await expect(confirmReservation("cancelled")).resolves.toEqual({
+    await expect(
+      confirmReservation("cancelled", validRequest.userId),
+    ).resolves.toEqual({
       kind: "invalid-status",
     });
-    await expect(confirmReservation("missing")).resolves.toEqual({
+    await expect(
+      confirmReservation("missing", validRequest.userId),
+    ).resolves.toEqual({
       kind: "not-found",
     });
   });

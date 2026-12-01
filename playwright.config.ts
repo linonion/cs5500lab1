@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const isContinuousIntegration = Boolean(process.env.CI);
+const e2eAuthSecret = "playwright-only-auth-secret-32-characters";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,6 +17,7 @@ export default defineConfig({
   webServer: [
     {
       command: "npm run seed && npm run dev",
+      env: { AUTH_TOKEN_SECRET: e2eAuthSecret },
       url: "http://127.0.0.1:3000/api/v1/health",
       reuseExistingServer: !isContinuousIntegration,
       timeout: 120_000,

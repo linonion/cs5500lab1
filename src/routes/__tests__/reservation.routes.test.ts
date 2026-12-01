@@ -1,7 +1,11 @@
 import request from "supertest";
 
 import app from "../../app";
-import { seedReservation, seedResource } from "../../test/setup";
+import {
+  createAuthToken,
+  seedReservation,
+  seedResource,
+} from "../../test/setup";
 
 const room = {
   id: "room-101",
@@ -33,6 +37,7 @@ describe("CampusHub reservation routes", () => {
   it("returns 201 Created for a valid reservation", async () => {
     const response = await request(app)
       .post("/api/v1/reservations")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .send(reservationRequest)
       .expect(201);
 
@@ -52,6 +57,7 @@ describe("CampusHub reservation routes", () => {
 
     const response = await request(app)
       .post("/api/v1/reservations")
+      .auth(createAuthToken("student-2"), { type: "bearer" })
       .send({ ...reservationRequest, userId: "student-2" })
       .expect(409);
 
@@ -89,6 +95,7 @@ describe("CampusHub reservation routes", () => {
     async (body, message) => {
       const response = await request(app)
         .post("/api/v1/reservations")
+        .auth(createAuthToken("student-1"), { type: "bearer" })
         .send(body)
         .expect(400);
 
@@ -99,19 +106,38 @@ describe("CampusHub reservation routes", () => {
   it("returns 400 when the JSON body is not an object", async () => {
     const response = await request(app)
       .post("/api/v1/reservations")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .send([reservationRequest])
       .expect(400);
 
     expect(response.body.code).toBe("VALIDATION_ERROR");
   });
 
+  it("maps malformed and oversized JSON to safe client errors", async () => {
+    const malformed = await request(app)
+      .post("/api/v1/reservations")
+      .set("Content-Type", "application/json")
+      .send('{"resourceId":')
+      .expect(400);
+    const oversized = await request(app)
+      .post("/api/v1/reservations")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ value: "x".repeat(101 * 1_024) }))
+      .expect(413);
+
+    expect(malformed.body.code).toBe("INVALID_JSON");
+    expect(oversized.body.code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
   it("maps missing and unavailable resources to the correct errors", async () => {
     const missing = await request(app)
       .post("/api/v1/reservations")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .send({ ...reservationRequest, resourceId: "missing" })
       .expect(404);
     const unavailable = await request(app)
       .post("/api/v1/reservations")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .send({ ...reservationRequest, resourceId: "lab-closed" })
       .expect(409);
 
@@ -141,6 +167,7 @@ describe("CampusHub reservation routes", () => {
 
     const response = await request(app)
       .get("/api/v1/reservations/user/student-1")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .expect(200);
 
     expect(response.body).toHaveLength(1);
@@ -155,13 +182,74 @@ describe("CampusHub reservation routes", () => {
 
     const cancelled = await request(app)
       .patch("/api/v1/reservations/reservation-1/cancel")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .expect(200);
     const missing = await request(app)
       .patch("/api/v1/reservations/missing/cancel")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .expect(404);
 
     expect(cancelled.body.status).toBe("CANCELLED");
     expect(missing.body.code).toBe("RESERVATION_NOT_FOUND");
+  });
+
+  it("requires authentication and prevents reservation IDOR", async () => {
+    seedReservation({
+      id: "private",
+      ...reservationRequest,
+      status: "PENDING",
+    });
+
+    await request(app).get("/api/v1/reservations/user/student-1").expect(401);
+    await request(app)
+      .get("/api/v1/reservations/user/student-1")
+      .auth(createAuthToken("student-2"), { type: "bearer" })
+      .expect(403);
+    await request(app)
+      .patch("/api/v1/reservations/private/cancel")
+      .auth(createAuthToken("student-2"), { type: "bearer" })
+      .expect(404);
+    await request(app)
+      .patch("/api/v1/reservations/private/confirm")
+      .auth(createAuthToken("student-2"), { type: "bearer" })
+      .expect(404);
+    await request(app)
+      .post("/api/v1/reservations")
+      .auth(createAuthToken("student-2"), { type: "bearer" })
+      .send(reservationRequest)
+      .expect(403);
+  });
+
+  it("rejects invalid, expired, and tampered bearer tokens", async () => {
+    const path = "/api/v1/reservations/user/student-1";
+
+    await request(app)
+      .get(path)
+      .auth("not-a-jwt", { type: "bearer" })
+      .expect(401);
+    await request(app)
+      .get(path)
+      .auth(createAuthToken("student-1", -1), { type: "bearer" })
+      .expect(401);
+    await request(app)
+      .get(path)
+      .auth(`${createAuthToken("student-1")}tampered`, { type: "bearer" })
+      .expect(401);
+  });
+
+  it("rejects unsafe object keys and excessive nesting", async () => {
+    const unsafe = JSON.parse(
+      '{"resourceId":"room-101","$where":"true"}',
+    ) as unknown;
+    const deeplyNested = JSON.parse(
+      '{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":{"j":{"k":1}}}}}}}}}}}',
+    ) as unknown;
+
+    await request(app).post("/api/v1/reservations").send(unsafe).expect(400);
+    await request(app)
+      .post("/api/v1/reservations")
+      .send(deeplyNested)
+      .expect(400);
   });
 
   it("confirms pending reservations and rejects cancelled ones", async () => {
@@ -178,12 +266,15 @@ describe("CampusHub reservation routes", () => {
 
     const confirmed = await request(app)
       .patch("/api/v1/reservations/pending/confirm")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .expect(200);
     const invalid = await request(app)
       .patch("/api/v1/reservations/cancelled/confirm")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .expect(409);
     const missing = await request(app)
       .patch("/api/v1/reservations/missing/confirm")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
       .expect(404);
 
     expect(confirmed.body.status).toBe("CONFIRMED");
@@ -192,9 +283,18 @@ describe("CampusHub reservation routes", () => {
   });
 
   it("rejects whitespace-only path identifiers", async () => {
-    await request(app).get("/api/v1/reservations/user/%20").expect(400);
-    await request(app).patch("/api/v1/reservations/%20/cancel").expect(400);
-    await request(app).patch("/api/v1/reservations/%20/confirm").expect(400);
+    await request(app)
+      .get("/api/v1/reservations/user/%20")
+      .auth(createAuthToken(" "), { type: "bearer" })
+      .expect(401);
+    await request(app)
+      .patch("/api/v1/reservations/%20/cancel")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
+      .expect(400);
+    await request(app)
+      .patch("/api/v1/reservations/%20/confirm")
+      .auth(createAuthToken("student-1"), { type: "bearer" })
+      .expect(400);
   });
 
   it("serves the health endpoint", async () => {

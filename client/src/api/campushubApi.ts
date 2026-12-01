@@ -37,6 +37,20 @@ export const getErrorMessage = (error: unknown, fallback: string): string =>
 
 const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "/api/v1";
+const configuredAuthToken = import.meta.env.VITE_AUTH_TOKEN;
+const AUTH_TOKEN_STORAGE_KEY = "campushub.authToken";
+
+function getAuthorizationHeaders(): { Authorization: string } {
+  const authToken =
+    window.sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ??
+    configuredAuthToken;
+  if (!authToken) {
+    throw new Error(
+      "VITE_AUTH_TOKEN must be configured for reservation operations.",
+    );
+  }
+  return { Authorization: `Bearer ${authToken}` };
+}
 
 function isApiErrorBody(value: unknown): value is ErrorResponse {
   if (typeof value !== "object" || value === null) {
@@ -75,7 +89,10 @@ export async function createReservation(
 ): Promise<Reservation> {
   const response = await fetch(`${apiBaseUrl}/reservations`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthorizationHeaders(),
+    },
     body: JSON.stringify(payload),
   });
   return parseResponse<Reservation>(response);
@@ -86,6 +103,7 @@ export async function fetchUserReservations(
 ): Promise<Reservation[]> {
   const response = await fetch(
     `${apiBaseUrl}/reservations/user/${encodeURIComponent(userId)}`,
+    { headers: getAuthorizationHeaders() },
   );
   return parseResponse<Reservation[]>(response);
 }
@@ -95,7 +113,7 @@ export async function cancelReservation(
 ): Promise<Reservation> {
   const response = await fetch(
     `${apiBaseUrl}/reservations/${encodeURIComponent(reservationId)}/cancel`,
-    { method: "PATCH" },
+    { method: "PATCH", headers: getAuthorizationHeaders() },
   );
   return parseResponse<Reservation>(response);
 }

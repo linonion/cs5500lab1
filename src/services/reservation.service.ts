@@ -127,14 +127,15 @@ export async function listReservationsForUser(
 
 export async function cancelReservation(
   reservationId: string,
+  ownerUserId: string,
 ): Promise<CancelReservationResult> {
   const { rows } = await getDatabasePool().query<ReservationRecord>(
     `UPDATE reservations
      SET status = 'CANCELLED'
-     WHERE id = $1
+     WHERE id = $1 AND user_id = $2
      RETURNING id, resource_id AS "resourceId", user_id AS "userId",
                start_time AS "startTime", end_time AS "endTime", status`,
-    [reservationId],
+    [reservationId, ownerUserId],
   );
   const reservation = rows[0];
 
@@ -145,15 +146,17 @@ export async function cancelReservation(
 
 export async function confirmReservation(
   reservationId: string,
+  ownerUserId: string,
 ): Promise<ConfirmReservationResult> {
   const database = getDatabasePool();
   const updateResult = await database.query<ReservationRecord>(
     `UPDATE reservations
      SET status = 'CONFIRMED'
-     WHERE id = $1 AND status IN ('PENDING', 'CONFIRMED')
+     WHERE id = $1 AND user_id = $2
+       AND status IN ('PENDING', 'CONFIRMED')
      RETURNING id, resource_id AS "resourceId", user_id AS "userId",
                start_time AS "startTime", end_time AS "endTime", status`,
-    [reservationId],
+    [reservationId, ownerUserId],
   );
   const reservation = updateResult.rows[0];
 
@@ -165,8 +168,8 @@ export async function confirmReservation(
   }
 
   const existingResult = await database.query<{ status: string }>(
-    "SELECT status FROM reservations WHERE id = $1",
-    [reservationId],
+    "SELECT status FROM reservations WHERE id = $1 AND user_id = $2",
+    [reservationId, ownerUserId],
   );
 
   return existingResult.rows[0]

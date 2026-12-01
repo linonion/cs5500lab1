@@ -27,7 +27,12 @@ resources and managing reservations. The React and TypeScript client lives in
    ```dotenv
    PORT=3000
    DATABASE_URL=postgresql://campushub@localhost:5432/campushub
+   AUTH_TOKEN_SECRET=replace-with-a-random-secret-of-at-least-32-characters
    ```
+
+   `AUTH_TOKEN_SECRET` verifies HS256 Bearer JWTs. In production, store it in
+   the deployment secret manager and use tokens issued by the campus identity
+   provider; never commit either the secret or a real token.
 
 4. Install dependencies, create the tables, and seed the sample resources:
 
@@ -52,8 +57,10 @@ The frontend requires Node.js 20 or newer. With the API running on port
 3000, start the Vite client in a second terminal:
 
 ```sh
+TOKEN=$(npm run --silent token:dev -- student-1)
 cd client
 npm install
+printf 'VITE_AUTH_TOKEN=%s\n' "$TOKEN" > .env.local
 npm run dev
 ```
 
@@ -61,6 +68,10 @@ Open `http://localhost:5173`. During development, Vite proxies `/api/v1`
 requests to the backend. To use a different API origin, create an ignored
 `client/.env.local` file with `VITE_API_BASE_URL` set to the complete API base
 URL, such as `http://localhost:3000/api/v1`.
+The local token lasts for one hour and its `sub` must match the Student ID used
+in the UI. `token:dev` is only a local lab convenience; production clients must
+obtain short-lived tokens from the campus identity provider. Do not commit
+`client/.env.local`.
 
 ## Verification
 
@@ -98,9 +109,13 @@ curl http://localhost:3000/api/v1/resources
 curl 'http://localhost:3000/api/v1/resources?type=ROOM'
 curl 'http://localhost:3000/api/v1/resources?type=ROOM&isAvailable=true'
 curl -X POST http://localhost:3000/api/v1/reservations \
+  -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"resourceId":"res-room-302","userId":"student-1","startTime":"2026-10-06T17:00:00Z","endTime":"2026-10-06T18:00:00Z"}'
-curl http://localhost:3000/api/v1/reservations/user/student-1
-curl -X PATCH http://localhost:3000/api/v1/reservations/RESERVATION_ID/confirm
-curl -X PATCH http://localhost:3000/api/v1/reservations/RESERVATION_ID/cancel
+curl -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
+  http://localhost:3000/api/v1/reservations/user/student-1
+curl -X PATCH -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
+  http://localhost:3000/api/v1/reservations/RESERVATION_ID/confirm
+curl -X PATCH -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
+  http://localhost:3000/api/v1/reservations/RESERVATION_ID/cancel
 ```

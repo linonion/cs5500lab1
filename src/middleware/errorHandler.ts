@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from "express";
 
 import type { ErrorResponse } from "../types/reservation";
+import { isRecord } from "../utils/validation";
 
 export class HttpError extends Error {
   constructor(
@@ -20,15 +21,36 @@ export const errorHandler: ErrorRequestHandler = (
   _next,
 ): void => {
   const isHttpError = error instanceof HttpError;
-  const status = isHttpError ? error.status : 500;
+  const isInvalidJson =
+    isRecord(error) &&
+    error.type === "entity.parse.failed" &&
+    error.status === 400;
+  const isPayloadTooLarge =
+    isRecord(error) &&
+    error.type === "entity.too.large" &&
+    error.status === 413;
+  const status = isHttpError
+    ? error.status
+    : isInvalidJson
+      ? 400
+      : isPayloadTooLarge
+        ? 413
+        : 500;
   const body: ErrorResponse = isHttpError
     ? { code: error.code, message: error.message }
-    : {
-        code: "INTERNAL_SERVER_ERROR",
-        message: "An unexpected server error occurred.",
-      };
+    : isInvalidJson
+      ? { code: "INVALID_JSON", message: "Request body must be valid JSON." }
+      : isPayloadTooLarge
+        ? {
+            code: "PAYLOAD_TOO_LARGE",
+            message: "Request body exceeds the 100 KB limit.",
+          }
+        : {
+            code: "INTERNAL_SERVER_ERROR",
+            message: "An unexpected server error occurred.",
+          };
 
-  if (!isHttpError) {
+  if (!isHttpError && !isInvalidJson && !isPayloadTooLarge) {
     console.error("Unhandled request error", error);
   }
 

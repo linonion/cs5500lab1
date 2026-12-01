@@ -45,6 +45,8 @@ function buildSourceContext(): string {
   let context = "";
 
   for (const filePath of files) {
+    // Paths come only from git ls-files and are constrained to tracked src/*.ts.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     const section = `\n--- ${filePath} ---\n${readFileSync(filePath, "utf8")}`;
     if (context.length + section.length > MAX_CONTEXT_CHARACTERS) {
       break;
@@ -87,12 +89,16 @@ function validatePatch(patch: string): void {
       !normalizedPath.startsWith("src/") ||
       isTestFile
     ) {
-      throw new Error(`The AI attempted to modify a disallowed file: ${filePath}`);
+      throw new Error(
+        `The AI attempted to modify a disallowed file: ${filePath}`,
+      );
     }
   }
 }
 
 function preparePrompt(failureLogPath: string, promptPath: string): void {
+  // CLI paths are supplied by the trusted CI workflow, not by an HTTP request.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   const failureLog = readFileSync(failureLogPath, "utf8");
   const sourceContext = buildSourceContext();
   const changedDiff = process.env.BASE_REF
@@ -111,11 +117,15 @@ ${changedDiff}
 SOURCE FILE CONTEXT:
 ${sourceContext}`;
 
+  // CLI paths are supplied by the trusted CI workflow, not by an HTTP request.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   writeFileSync(promptPath, prompt, "utf8");
   console.log(`Wrote guarded Copilot prompt to ${promptPath}.`);
 }
 
 function applyResponse(responsePath: string): void {
+  // CLI paths are supplied by the trusted CI workflow, not by an HTTP request.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   const response = readFileSync(responsePath, "utf8").trim();
 
   if (!response) {

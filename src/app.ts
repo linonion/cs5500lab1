@@ -6,10 +6,12 @@ import { healthRouter } from "./routes/health.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { resourceRouter } from "./routes/resource.routes";
 import { reservationRouter } from "./routes/reservation.routes";
+import { sanitizeRequest } from "./middleware/sanitize";
 
 const app = express();
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb", strict: true }));
+app.use(sanitizeRequest);
 app.use("/api/v1", healthRouter);
 app.use("/api/v1", resourceRouter);
 app.use("/api/v1", reservationRouter);

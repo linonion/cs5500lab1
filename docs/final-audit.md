@@ -92,7 +92,7 @@ three seeded resources before the containers were stopped cleanly.
 - [x] Push the capstone changes and confirm both Actions jobs are green.
 - [x] Deploy the Docker image with managed PostgreSQL and secret variables.
 - [x] Seed resources and verify the public UI plus `/api/v1/health`.
-- [ ] Add verified frontend, health-check, and public video URLs to `README.md`.
-- [ ] Record the unedited five-minute demo using the runbook.
+- [ ] Add the verified public video URL to `README.md`.
+- [ ] Record the unedited five-minute demonstration.
 - [ ] Create and push annotated tag `v1.0.0`, then publish the GitHub release.
 - [ ] Open every submission link in a logged-out/private browser before Canvas submission.

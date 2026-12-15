@@ -189,8 +189,9 @@ All paths are under `/api/v1`.
 ## Production release checklist
 
 1. Create managed PostgreSQL and a Docker-based web service from this repo.
-2. Set `DATABASE_URL`, `AUTH_TOKEN_SECRET`, and `PORT` in the platform secret
-   manager; run `node dist/scripts/seed-resources.js` once after deployment.
+2. Set `DATABASE_URL` and `AUTH_TOKEN_SECRET` in the platform secret manager.
+   The container creates the schema and seeds demonstration resources
+   idempotently before starting the server.
 3. Verify the frontend, `/api/v1/health`, reservation creation, conflict
    handling, and booking list from a logged-out browser session with a valid
    demonstration identity.

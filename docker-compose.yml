@@ -22,8 +22,6 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://campushub:campushub-local@database:5432/campushub
       AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Set AUTH_TOKEN_SECRET in .env}
-    command:
-      ["sh", "-c", "node dist/scripts/seed-resources.js && node dist/app.js"]
     ports:
       - "3000:3000"
 

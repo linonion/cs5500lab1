@@ -27,4 +27,4 @@ COPY --from=backend-build /app/dist ./dist
 COPY --from=frontend-build /app/client/dist ./dist/public
 USER node
 EXPOSE 3000
-CMD ["node", "dist/app.js"]
+CMD ["sh", "-c", "node dist/scripts/seed-resources.js && node dist/app.js"]

@@ -9,16 +9,15 @@ and TypeScript for the API, and PostgreSQL for durable storage.
 ## Production and demonstration
 
 - Source repository: [github.com/linonion/cs5500lab1](https://github.com/linonion/cs5500lab1)
-- Frontend application: **[deployment URL required before submission]**
-- API health check: **[deployment URL required before submission]/api/v1/health**
+- Frontend application: [campushub-byrl.onrender.com](https://campushub-byrl.onrender.com)
+- API health check: [campushub-byrl.onrender.com/api/v1/health](https://campushub-byrl.onrender.com/api/v1/health)
 - Five-minute screencast: **[public video URL required before submission]**
 - OpenAPI contract: [`docs/openapi.yaml`](docs/openapi.yaml)
 - Final audit: [`docs/final-audit.md`](docs/final-audit.md)
 - Prompt trajectory: [`docs/prompt-trajectory-report.md`](docs/prompt-trajectory-report.md)
 
-The placeholders above are intentional release gates: do not claim a live
-deployment or public video until each URL has been opened in a logged-out
-browser and verified.
+The screencast placeholder is an intentional release gate: replace it only
+after the public video has been opened in a logged-out browser and verified.
 
 ## Architecture
 

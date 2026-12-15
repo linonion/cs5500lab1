@@ -7,6 +7,8 @@ info:
     name: ISC
     url: https://opensource.org/license/isc-license/
 servers:
+  - url: https://campushub-byrl.onrender.com/api/v1
+    description: Production Render deployment
   - url: http://localhost:3000/api/v1
     description: Local development server
 security: []

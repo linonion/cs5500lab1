@@ -42,10 +42,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Run Jest and capture output
+      - name: Run Jest with coverage and capture output
         id: jest
         shell: bash
-        run: set -o pipefail; npm test 2>&1 | tee test-results.log
+        run: set -o pipefail; npm run test:coverage 2>&1 | tee test-results.log
 
       - name: Upload Jest output
         if: always() && steps.jest.outcome != 'skipped'
@@ -53,6 +53,56 @@ jobs:
         with:
           name: jest-failure-${{ github.run_id }}
           path: test-results.log
+          retention-days: 7
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: campushub
+          POSTGRES_USER: campushub
+          POSTGRES_PASSWORD: campushub-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campushub -d campushub"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://campushub:campushub-ci@127.0.0.1:5432/campushub
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix client
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run Playwright journeys
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: playwright-report/
           retention-days: 7
 
   auto-fix:
@@ -118,7 +168,7 @@ jobs:
           npm run lint
           npm run typecheck
           npm run build
-          npm test
+          npm run test:unit
 
       - name: Commit patch and open pull request
         shell: bash

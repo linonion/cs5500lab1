@@ -52,9 +52,12 @@ operator-key payloads at the HTTP boundary.
 
 ## Verification
 
-- `npm audit`: 0 vulnerabilities.
+- `npm audit --omit=dev`: 0 production vulnerabilities. The December 14
+  capstone rescan records 19 moderate, development-only Jest/glob findings in
+  `docs/security-scan-results.md`.
 - `npm run lint`: passed with `eslint-plugin-security` rules enabled.
 - `npm run typecheck`: passed under strict TypeScript settings.
 - `npm run build`: passed.
-- `npm test`: 35 tests passed, including authentication, IDOR, token tampering,
-  expiration, unsafe keys, and excessive nesting cases.
+- `npm test`: 35 Jest tests and 6 Playwright browser tests passed, including
+  authentication, IDOR, token tampering, expiration, unsafe keys, excessive
+  nesting, successful booking, and double-booking UI cases.

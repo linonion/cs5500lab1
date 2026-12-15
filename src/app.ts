@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import express from "express";
 
 import { appConfig } from "./config/app.config";
@@ -15,6 +17,7 @@ app.use(sanitizeRequest);
 app.use("/api/v1", healthRouter);
 app.use("/api/v1", resourceRouter);
 app.use("/api/v1", reservationRouter);
+app.use(express.static(path.join(__dirname, "public")));
 app.use(errorHandler);
 
 async function startServer(): Promise<void> {

@@ -2,9 +2,20 @@
 
 ## What the workflow does
 
-The workflow in `.github/workflows/ci.yml` runs for pushes and pull requests targeting `main`. Its `test` job installs locked dependencies, lints, typechecks, builds, and runs Jest while saving the complete output in `test-results.log`.
+The workflow in `.github/workflows/ci.yml` runs for pushes and pull requests
+targeting `main`. Its `test` job installs locked dependencies, lints,
+typechecks, builds, and runs Jest with coverage while saving the complete output
+in `test-results.log`. The separate `e2e` job provisions PostgreSQL and runs
+the Playwright journeys in Chromium, Firefox, and WebKit.
 
-If and only if Jest fails, the `auto-fix` job downloads that log and sends it to GitHub Copilot together with the current source diff and TypeScript production source. The generated patch is rejected unless every changed file is a non-test file under `src/`. The workflow then reruns lint, typecheck, build, and Jest before it creates `fix/auto-heal-<run-id>` and opens a pull request.
+If and only if Jest fails, the `auto-fix` job downloads that log and sends it
+to GitHub Copilot together with the current source diff and TypeScript
+production source. The generated patch is rejected unless every changed file is
+a non-test file under `src/`. The workflow then reruns lint, typecheck, build,
+and the Jest-only `test:unit` command before it creates
+`fix/auto-heal-<run-id>` and opens a pull request. Keeping the repair boundary
+Jest-only prevents a browser or infrastructure failure from triggering an
+application-source patch.
 
 ## One-time GitHub setup
 

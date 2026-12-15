@@ -1,121 +1,220 @@
 # CampusHub
 
-CampusHub is a TypeScript, Express, and PostgreSQL API for listing campus
-resources and managing reservations. The React and TypeScript client lives in
-`client/`.
+CampusHub is a full-stack campus resource reservation system. Students can
+browse rooms, labs, and equipment, create time-bound reservations, see their
+active bookings, and receive a clear conflict response when a resource is
+already booked. The system uses React and TypeScript in the browser, Express
+and TypeScript for the API, and PostgreSQL for durable storage.
 
-## Local setup
+## Production and demonstration
 
-1. Install and start PostgreSQL 17:
+- Source repository: [github.com/linonion/cs5500lab1](https://github.com/linonion/cs5500lab1)
+- Frontend application: **[deployment URL required before submission]**
+- API health check: **[deployment URL required before submission]/api/v1/health**
+- Five-minute screencast: **[public video URL required before submission]**
+- OpenAPI contract: [`docs/openapi.yaml`](docs/openapi.yaml)
+- Final audit: [`docs/final-audit.md`](docs/final-audit.md)
+- Prompt trajectory: [`docs/prompt-trajectory-report.md`](docs/prompt-trajectory-report.md)
 
-   ```sh
-   brew install postgresql@17
-   brew services start postgresql@17
-   ```
+The placeholders above are intentional release gates: do not claim a live
+deployment or public video until each URL has been opened in a logged-out
+browser and verified.
 
-2. Create the local role and database:
+## Architecture
 
-   ```sh
-   /opt/homebrew/opt/postgresql@17/bin/createuser --createdb campushub
-   /opt/homebrew/opt/postgresql@17/bin/createdb --owner=campushub campushub
-   ```
+```mermaid
+flowchart LR
+    U[Student browser] --> R[React UI]
+    R -->|typed fetch /api/v1| RT[Express routes]
+    RT --> C[Controllers]
+    C --> S[Services]
+    S -->|parameterized SQL| P[(PostgreSQL)]
+    O[OpenAPI contract] -.-> R
+    O -.-> RT
+    I[Campus identity provider] -.->|HS256 bearer token| RT
+```
 
-3. Create a local `.env` file based on `.env-example`. For a default Homebrew
-   installation using local socket authentication, this connection string is
-   sufficient:
+The backend enforces route → controller → service → model separation. Routes
+only map HTTP methods and middleware; controllers validate request data and
+translate service results into status codes; services contain reservation and
+transaction logic; models define persisted PostgreSQL records and schema SQL.
+The React client imports shared contracts and keeps requests in a typed API
+module and asynchronous state in hooks. In the production image, Express also
+serves the compiled React assets so the UI and API share one origin.
 
-   ```dotenv
-   PORT=3000
-   DATABASE_URL=postgresql://campushub@localhost:5432/campushub
-   AUTH_TOKEN_SECRET=replace-with-a-random-secret-of-at-least-32-characters
-   ```
+## Prerequisites
 
-   `AUTH_TOKEN_SECRET` verifies HS256 Bearer JWTs. In production, store it in
-   the deployment secret manager and use tokens issued by the campus identity
-   provider; never commit either the secret or a real token.
+- Node.js 22 (Node.js 20 or newer is supported by the client)
+- npm
+- PostgreSQL 17 for standard local development, or Docker with Compose
+- Playwright browser binaries for E2E testing
 
-4. Install dependencies, create the tables, and seed the sample resources:
+## Environment variables
 
-   ```sh
-   npm install
-   npm run seed
-   ```
+Copy `.env-example` to an ignored `.env` file and change all placeholder
+values. Never commit `.env` or a real token.
 
-5. Start the API:
+| Variable            | Required                | Purpose                                                                                                  |
+| ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `PORT`              | No                      | API/listener port; defaults to `3000`.                                                                   |
+| `DATABASE_URL`      | Yes                     | PostgreSQL connection string.                                                                            |
+| `AUTH_TOKEN_SECRET` | Yes                     | HS256 verification secret, at least 32 characters. Store it in the deployment platform's secret manager. |
+| `VITE_API_BASE_URL` | Frontend-only, optional | Complete API base URL when the API is not served at the same origin.                                     |
+| `VITE_AUTH_TOKEN`   | Local-only, optional    | Short-lived development token. Do not bake a production token into frontend assets.                      |
 
-   ```sh
-   npm run dev
-   ```
+Production authentication assumes a campus identity provider issues
+short-lived HS256 tokens whose `sub` matches the student ID. Token issuance,
+revocation, and rotation are outside this repository.
 
-The API is available at `http://localhost:3000/api/v1`. The application creates
-its tables and indexes at startup. The OpenAPI contract is in
-[`docs/openapi.yaml`](docs/openapi.yaml).
+## Run with Docker Compose
 
-## Frontend setup
-
-The frontend requires Node.js 20 or newer. With the API running on port
-3000, start the Vite client in a second terminal:
+Create `.env` with a random local secret, then build and start the application
+and PostgreSQL:
 
 ```sh
-TOKEN=$(npm run --silent token:dev -- student-1)
-cd client
-npm install
-printf 'VITE_AUTH_TOKEN=%s\n' "$TOKEN" > .env.local
+cp .env-example .env
+# Edit .env and replace AUTH_TOKEN_SECRET before continuing.
+docker compose up --build
+```
+
+Open `http://localhost:3000`. Compose waits for PostgreSQL, creates the schema,
+seeds the three demonstration resources idempotently, and starts the combined
+UI/API container. Data is retained in the named `campushub-data` volume.
+
+To stop the containers without deleting data:
+
+```sh
+docker compose down
+```
+
+## Run with Node and local PostgreSQL
+
+Install and start PostgreSQL 17, then create a local role and database. These
+commands match the default Homebrew installation on macOS:
+
+```sh
+brew install postgresql@17
+brew services start postgresql@17
+/opt/homebrew/opt/postgresql@17/bin/createuser --createdb campushub
+/opt/homebrew/opt/postgresql@17/bin/createdb --owner=campushub campushub
+```
+
+Configure `.env`, install locked dependencies, seed resources, and start the
+API:
+
+```sh
+cp .env-example .env
+# Edit .env before continuing.
+npm ci
+npm run seed
 npm run dev
 ```
 
-Open `http://localhost:5173`. During development, Vite proxies `/api/v1`
-requests to the backend. To use a different API origin, create an ignored
-`client/.env.local` file with `VITE_API_BASE_URL` set to the complete API base
-URL, such as `http://localhost:3000/api/v1`.
-The local token lasts for one hour and its `sub` must match the Student ID used
-in the UI. `token:dev` is only a local lab convenience; production clients must
-obtain short-lived tokens from the campus identity provider. Do not commit
-`client/.env.local`.
+In another terminal, start the Vite client:
+
+```sh
+cd client
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api/v1` to the API on port 3000.
+
+## Local demonstration authentication
+
+Generate a one-hour development token after setting `AUTH_TOKEN_SECRET` in
+`.env`. Its subject must match the Student ID shown in the UI:
+
+```sh
+npm run token:dev -- student-1
+```
+
+For the Vite workflow, put the output in ignored `client/.env.local` as
+`VITE_AUTH_TOKEN`. For the Docker workflow, open the browser console at
+`http://localhost:3000`, run the following with the generated token, and reload:
+
+```js
+sessionStorage.setItem("campushub.authToken", "PASTE_TOKEN_HERE");
+```
+
+This is a local demonstration convenience, not a production login flow.
 
 ## Verification
 
+Install both dependency trees and the Playwright browsers once:
+
 ```sh
+npm ci
+npm ci --prefix client
+npx playwright install
+```
+
+Run the full quality gate:
+
+```sh
+npm run lint
 npm run typecheck
 npm run build
-npm test
+npm run typecheck --prefix client
+npm run build --prefix client
 npm run test:coverage
-npm run test:e2e
-npm run verify:lab4
-cd client && npm run typecheck && npm run build
+npm test
+docker compose build
 ```
 
-The Playwright E2E suite seeds the standard resources and automatically starts
-both the Express API and Vite frontend. It exercises the booking and conflict
-journeys in Chromium, Firefox, and WebKit. Install the browser binaries once
-with `npx playwright install` before the first run; use `npm run test:e2e:ui`
-for Playwright's interactive UI mode.
+`npm test` runs both the 35 Jest/Supertest unit/integration tests and the
+Playwright reservation journeys in Chromium, Firefox, and WebKit. E2E requires
+PostgreSQL and the environment variables above. Coverage is enforced at 80%
+for statements, branches, functions, and lines; the final local audit measured
+96.16%, 95%, 100%, and 96.16%, respectively.
 
-The Jest suites use an in-memory PostgreSQL query-contract implementation from
-`src/test/setup.ts`. This keeps service and Supertest integration tests isolated
-from the local database while preserving the application's PostgreSQL behavior
-and transaction boundaries. Coverage is collected across `src/services/` and
-`src/controllers/`, with an enforced 80% threshold for statements, branches,
-functions, and lines.
+GitHub Actions independently runs lint, typecheck, build, coverage, and E2E
+against a PostgreSQL service. A guarded auto-healing job may propose a
+production-source-only patch when Jest fails; every generated patch is
+revalidated and still requires human review.
 
-`verify:lab4` starts the app on an ephemeral port, verifies the Lab 4 resource
-and reservation flows against PostgreSQL, and removes its isolated test data.
+## API endpoints
 
-Useful endpoint checks:
+All paths are under `/api/v1`.
+
+| Method  | Path                         | Authentication | Purpose                                |
+| ------- | ---------------------------- | -------------- | -------------------------------------- |
+| `GET`   | `/health`                    | No             | Service health check                   |
+| `GET`   | `/resources`                 | No             | List/filter campus resources           |
+| `POST`  | `/reservations`              | Bearer         | Create a reservation                   |
+| `GET`   | `/reservations/user/:userId` | Bearer         | List the authenticated user's bookings |
+| `PATCH` | `/reservations/:id/confirm`  | Bearer         | Confirm a pending reservation          |
+| `PATCH` | `/reservations/:id/cancel`   | Bearer         | Cancel an owned reservation            |
+
+## Production release checklist
+
+1. Create managed PostgreSQL and a Docker-based web service from this repo.
+2. Set `DATABASE_URL`, `AUTH_TOKEN_SECRET`, and `PORT` in the platform secret
+   manager; run `node dist/scripts/seed-resources.js` once after deployment.
+3. Verify the frontend, `/api/v1/health`, reservation creation, conflict
+   handling, and booking list from a logged-out browser session with a valid
+   demonstration identity.
+4. Replace the three URL placeholders at the top of this README.
+5. Confirm both GitHub Actions jobs are green, commit the final documentation,
+   and create the annotated `v1.0.0` tag and GitHub release.
+6. Publish the unedited five-minute recording and verify its sharing
+   permissions in a logged-out/private browser.
+
+For the course demonstration only, a platform shell can generate a one-hour
+token without displaying the signing secret:
 
 ```sh
-curl http://localhost:3000/api/v1/health
-curl http://localhost:3000/api/v1/resources
-curl 'http://localhost:3000/api/v1/resources?type=ROOM'
-curl 'http://localhost:3000/api/v1/resources?type=ROOM&isAvailable=true'
-curl -X POST http://localhost:3000/api/v1/reservations \
-  -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"resourceId":"res-room-302","userId":"student-1","startTime":"2026-10-06T17:00:00Z","endTime":"2026-10-06T18:00:00Z"}'
-curl -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
-  http://localhost:3000/api/v1/reservations/user/student-1
-curl -X PATCH -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
-  http://localhost:3000/api/v1/reservations/RESERVATION_ID/confirm
-curl -X PATCH -H "Authorization: Bearer $CAMPUSHUB_TOKEN" \
-  http://localhost:3000/api/v1/reservations/RESERVATION_ID/cancel
+node dist/scripts/generate-dev-token.js student-1
 ```
+
+Paste that token into `campushub.authToken` in session storage for the deployed
+origin, reload, and remove it after recording. A real public rollout must
+replace this demonstration step with campus identity-provider login.
+
+## Security notes
+
+Reservation operations require signed bearer tokens and enforce ownership.
+The API uses parameterized SQL, transaction-level resource locking for booking
+conflicts, bounded JSON parsing, input sanitization, and generic server errors.
+See [`docs/security-audit.md`](docs/security-audit.md) for the threat model and
+residual risks.

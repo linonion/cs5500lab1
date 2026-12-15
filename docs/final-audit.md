@@ -7,25 +7,25 @@ Audit date: December 14, 2026
 The repository is structurally ready for deployment and handoff. Architecture,
 strict typing, builds, lint, Jest/Supertest behavior, coverage, all three
 Playwright browser projects, and the Docker Compose smoke test pass locally. A
-public screencast and the `v1.0.0` release remain human-controlled release
-gates and must not be marked complete until their URLs and remote evidence
-exist.
+The `v1.0.0` tag and GitHub Release are the remaining human-controlled release
+gates.
 
 ## Audit matrix
 
-| Area                   | Result                  | Evidence                                                                                                                                           |
-| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend isolation      | Pass                    | Route files map URLs/middleware; controllers validate and map HTTP; services own business/SQL logic; models own schema and persistence interfaces. |
-| Typed frontend API     | Pass                    | `client/src/api/campushubApi.ts` imports shared contracts; hooks own loading, success, and error state; JSX contains no inline fetch calls.        |
-| Strict TypeScript      | Pass                    | Backend and frontend typechecks and builds passed on December 14, 2026.                                                                            |
-| Unit/integration tests | Pass                    | 2 suites and 35 Jest/Supertest tests passed.                                                                                                       |
-| Coverage               | Pass                    | Statements 96.16%, branches 95%, functions 100%, lines 96.16%; all enforced thresholds are 80%.                                                    |
-| E2E suite              | Pass                    | All 6 reservation success/double-booking tests passed across Chromium, Firefox, and WebKit. `npm test` now invokes Jest then Playwright.           |
-| CI                     | Pass                    | GitHub Actions run 49456889184 passed audit/lint/typecheck/build/coverage and the separate PostgreSQL-backed Playwright job.                       |
-| Secrets                | Pass in git             | `.env` and local frontend env files are ignored; only placeholders are tracked. Production values belong in the platform secret manager.           |
-| Containerization       | Pass locally            | Multi-stage image built; Compose started healthy PostgreSQL, seeded 3 resources, served React, and returned healthy API/resource responses.        |
-| Live system            | Pass                    | The React app, health endpoint, and three seeded resources were verified publicly at `https://campushub-byrl.onrender.com`.                        |
-| Release and screencast | Blocked on owner action | Public video upload, final commit/push, annotated tag, GitHub release, and Canvas submission require repository-owner accounts.                    |
+| Area                   | Result       | Evidence                                                                                                                                           |
+| ---------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend isolation      | Pass         | Route files map URLs/middleware; controllers validate and map HTTP; services own business/SQL logic; models own schema and persistence interfaces. |
+| Typed frontend API     | Pass         | `client/src/api/campushubApi.ts` imports shared contracts; hooks own loading, success, and error state; JSX contains no inline fetch calls.        |
+| Strict TypeScript      | Pass         | Backend and frontend typechecks and builds passed on December 14, 2026.                                                                            |
+| Unit/integration tests | Pass         | 2 suites and 35 Jest/Supertest tests passed.                                                                                                       |
+| Coverage               | Pass         | Statements 96.16%, branches 95%, functions 100%, lines 96.16%; all enforced thresholds are 80%.                                                    |
+| E2E suite              | Pass         | All 6 reservation success/double-booking tests passed across Chromium, Firefox, and WebKit. `npm test` now invokes Jest then Playwright.           |
+| CI                     | Pass         | GitHub Actions run 49456889184 passed audit/lint/typecheck/build/coverage and the separate PostgreSQL-backed Playwright job.                       |
+| Secrets                | Pass in git  | `.env` and local frontend env files are ignored; only placeholders are tracked. Production values belong in the platform secret manager.           |
+| Containerization       | Pass locally | Multi-stage image built; Compose started healthy PostgreSQL, seeded 3 resources, served React, and returned healthy API/resource responses.        |
+| Live system            | Pass         | The React app, health endpoint, and three seeded resources were verified publicly at `https://campushub-byrl.onrender.com`.                        |
+| Screencast             | Pass         | The public Google Drive page for `5500final.mov` was verified without an authenticated session.                                                    |
+| Release                | Pending      | The annotated `v1.0.0` tag and GitHub Release follow the final documentation commit and CI run.                                                    |
 
 ## Architecture review
 
@@ -92,7 +92,7 @@ three seeded resources before the containers were stopped cleanly.
 - [x] Push the capstone changes and confirm both Actions jobs are green.
 - [x] Deploy the Docker image with managed PostgreSQL and secret variables.
 - [x] Seed resources and verify the public UI plus `/api/v1/health`.
-- [ ] Add the verified public video URL to `README.md`.
-- [ ] Record the unedited five-minute demonstration.
+- [x] Add the verified public video URL to `README.md`.
+- [x] Record the unedited five-minute demonstration.
 - [ ] Create and push annotated tag `v1.0.0`, then publish the GitHub release.
 - [ ] Open every submission link in a logged-out/private browser before Canvas submission.
